@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbit Graph — Phenytoin Dosing Calculator</title>
+<style>
+  :root{
+    --bg: #f4f7f5;
+    --panel: #ffffff;
+    --ink: #16241f;
+    --muted: #5b6b65;
+    --faint: #93a39c;
+    --grid: #dfe8e2;
+    --accent: #0e6e5c;
+    --accent-dark: #0a4f42;
+    --navy: #1d3557;
+    --amber: #b7791f;
+    --red: #b91c1c;
+    --card-border: #e1e8e4;
+    --input-bg: #fbfdfc;
+    --serif: ui-serif, Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Consolas, monospace;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin:0; padding:0;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 28px 28px,
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap{ max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  header{ margin-bottom: 22px; }
+  .eyebrow{
+    font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--accent-dark); font-weight: 600; margin-bottom: 6px;
+  }
+  h1{
+    font-family: var(--serif); font-weight: 600; font-size: 30px; margin: 0 0 8px;
+    letter-spacing: -0.01em; color: var(--ink);
+  }
+  header p{
+    max-width: 74ch; color: var(--muted); font-size: 14px; line-height: 1.55; margin: 0;
+  }
+  header p.small{ font-size: 12.5px; color: var(--faint); margin-top: 6px; }
+
+  .layout{ display: grid; grid-template-columns: 300px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 880px){ .layout{ grid-template-columns: 1fr; } }
+
+  .panel{
+    background: var(--panel); border: 1px solid var(--card-border); border-radius: 10px;
+    padding: 18px 18px 20px;
+  }
+  .panel h2{
+    font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent-dark); margin: 0 0 14px; font-weight: 700;
+    display:flex; align-items:center; gap:8px;
+  }
+  .panel h2::before{ content:""; width:6px; height:6px; border-radius:1px; background: var(--accent); display:inline-block; }
+
+  .field{ margin-bottom: 13px; }
+  .field label{ display:block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+  .field input[type=number], .field select{
+    width: 100%; padding: 8px 9px; border: 1px solid var(--card-border); border-radius: 6px;
+    background: var(--input-bg); font-family: var(--mono); font-size: 14px; color: var(--ink);
+  }
+  .field input:focus, .field select:focus{ outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(14,110,92,.12); }
+  .field .row2{ display:grid; grid-template-columns: 1fr auto 1fr; gap:6px; align-items:center; }
+  .field .row2 span{ text-align:center; font-size: 11.5px; color: var(--faint); }
+  .field .hint{ font-size: 11px; color: var(--faint); margin-top: 3px; }
+
+  .dashboard{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 720px){ .dashboard{ grid-template-columns: 1fr; } }
+
+  .card{
+    background: var(--panel); border: 1px solid var(--card-border); border-radius: 10px;
+    padding: 16px 17px;
+  }
+  .card h3{
+    font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--accent-dark); margin: 0 0 12px; font-weight: 700;
+  }
+  .stat{ display:flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px dashed var(--grid); }
+  .stat:last-child{ border-bottom:none; }
+  .stat .k{ font-size: 12.5px; color: var(--muted); }
+  .stat .v{ font-family: var(--mono); font-size: 14.5px; font-weight: 600; color: var(--ink); }
+  .stat .v.big{ font-size: 19px; color: var(--accent-dark); }
+  .stat .v.warn{ color: var(--red); }
+
+  .holiday-card{ grid-column: 1 / -1; }
+  .holiday-status{
+    display:inline-block; font-family: var(--mono); font-size: 11.5px; font-weight:700;
+    padding: 3px 10px; border-radius: 20px; letter-spacing: .02em;
+  }
+  .holiday-status.ok{ background:#e4f3ee; color: var(--accent-dark); }
+  .holiday-status.hold{ background:#fdecec; color: var(--red); }
+  .holiday-rec{ margin-top: 10px; font-size: 13.5px; line-height:1.6; color: var(--ink); }
+  .holiday-rec b{ color: var(--accent-dark); }
+
+  .graph-panel{ background: var(--panel); border:1px solid var(--card-border); border-radius: 10px; padding: 18px; }
+  .graph-panel h2{ font-family: var(--mono); font-size: 11.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--accent-dark); margin:0 0 4px; font-weight:700; }
+  .graph-sub{ font-size: 12px; color: var(--faint); margin-bottom: 10px; }
+  svg{ width:100%; height:auto; display:block; }
+  .legend{ display:flex; flex-wrap:wrap; gap: 14px 20px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend .item{ display:flex; align-items:center; gap:6px; }
+  .legend .swatch{ width:14px; height:3px; border-radius: 2px; display:inline-block; }
+  .legend .dot{ width:9px; height:9px; border-radius:50%; display:inline-block; }
+
+  footer{ margin-top: 22px; font-size: 11.5px; color: var(--faint); line-height:1.6; }
+  footer .caution{ color: var(--amber); }
+  footer .credit{
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--card-border);
+    font-family: var(--mono); font-size: 11.5px; color: var(--accent-dark); font-weight: 600;
+    letter-spacing: .01em;
+  }
+
+  .axis-label{ font-family: var(--mono); font-size: 10.5px; fill: var(--muted); }
+  .tick-label{ font-family: var(--mono); font-size: 9.5px; fill: var(--faint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Michaelis–Menten Dosing</div>
+    <h1>Phenytoin Orbit Graph Calculator</h1>
+  </header>
+
+  <div class="layout">
+    <!-- INPUT PANEL -->
+    <div class="panel">
+      <h2>Patient Data</h2>
+
+      <div class="field">
+        <label for="weight">Weight (kg)</label>
+        <input type="number" id="weight" value="70" step="0.5" min="1">
+      </div>
+      <div class="field">
+        <label for="dose">Current dose (mg/day)</label>
+        <input type="number" id="dose" value="300" step="10" min="0">
+      </div>
+      <div class="field">
+        <label for="css">Measured steady-state Css (mg/L)</label>
+        <input type="number" id="css" value="9" step="0.1" min="0">
+      </div>
+      <div class="field">
+        <label for="albumin">Serum albumin (g/dL)</label>
+        <input type="number" id="albumin" value="2.5" step="0.1" min="0.1">
+      </div>
+      <div class="field">
+        <label for="renal">Renal function</label>
+        <select id="renal">
+          <option value="normal">Normal</option>
+          <option value="impaired">Renal impairment / dialysis (CrCl&lt;25 or HD)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Target Css range desired (mg/L)</label>
+        <div class="row2">
+          <input type="number" id="targetMin" value="10" step="0.5">
+          <span>to</span>
+          <input type="number" id="targetMax" value="20" step="0.5">
+        </div>
+      </div>
+      <div class="field">
+        <label for="vd">Volume of distribution, Vd (L/kg)</label>
+        <input type="number" id="vd" value="0.65" step="0.01" min="0.1">
+        <div class="hint">Typical phenytoin Vd ≈ 0.65 L/kg (range 0.5–0.8)</div>
+      </div>
+    </div>
+
+    <!-- MAIN -->
+    <div>
+      <div class="dashboard">
+        <div class="card">
+          <h3>Patient Parameters</h3>
+          <div class="stat"><span class="k">Km (mg/L)</span><span class="v big" id="outKm">—</span></div>
+          <div class="stat"><span class="k">Vm (mg/kg/day)</span><span class="v" id="outVm">—</span></div>
+          <div class="stat"><span class="k">Vm (mg/day)</span><span class="v" id="outVmDay">—</span></div>
+          <div class="stat"><span class="k">Orbit crossed</span><span class="v" id="outOrbit">—</span></div>
+        </div>
+        <div class="card">
+          <h3>Recommended Dose</h3>
+          <div class="stat"><span class="k">Dose range</span><span class="v big" id="outDoseRange">—</span></div>
+          <div class="stat"><span class="k">Change from current</span><span class="v" id="outChange">—</span></div>
+          <div class="stat"><span class="k">Normalized Css (mg/L)</span><span class="v" id="outNormCss">—</span></div>
+          <div class="stat"><span class="k">Dose rate, Ro (mg/kg/day)</span><span class="v" id="outRo">—</span></div>
+        </div>
+        <div class="card">
+          <h3>Sheiner–Tozer Correction</h3>
+          <div class="stat"><span class="k">Correction factor</span><span class="v" id="outFactor">—</span></div>
+          <div class="stat"><span class="k">Formula</span><span class="v" id="outFormula" style="font-size:11px">—</span></div>
+          <div class="stat"><span class="k">Measured → Normalized</span><span class="v" id="outMeasNorm">—</span></div>
+        </div>
+
+        <div class="card holiday-card">
+          <h3>Drug Holiday <span style="font-weight:400;color:var(--faint);text-transform:none;letter-spacing:0;">— if measured level is above target range</span></h3>
+          <span class="holiday-status" id="holidayStatus">—</span>
+          <div class="holiday-rec" id="holidayRec">—</div>
+        </div>
+      </div>
+
+      <div class="graph-panel">
+        <h2>Orbit Graph</h2>
+        <div class="graph-sub">Km / −Cp,norm (mg/L) on the horizontal axis · Vm, dose rate (mg/kg/day) on the vertical axis</div>
+        <svg id="chart" viewBox="0 0 760 460" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="legend" id="legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Plots a single-level patient measurement directly onto the Vozeh–Sheiner orbit graph (Bourne, 2005). Finds the innermost population probability orbit the patient's line crosses, reads Km and Vm at the midpoint of that chord, then computes the dose needed to reach a target level.</p>
+    <p>Reference orbits are digitized from the original hand-drawn plot as five nested confidence ellipses (50–97.5%). All calculations run locally in your browser.</p>
+    <p>Caution: this one-point graphical estimate carries more uncertainty than a two-point measurement. Predictions &gt;25% change from current dose should be verified with a repeat level 2–3 weeks after adjustment at steady state.</p>
+    <p class="caution">Drug holiday estimate uses the integrated Michaelis-Menten elimination equation: t = [(C0 − Ct) + Km × ln(C0/Ct)] / Vmax,conc (Winter, <em>Basic Clinical Pharmacokinetics</em>). It assumes true steady state and an accurate Vd. Very high levels or acute toxicity warrant direct clinical/toxicology guidance.</p>
+    <p class="credit">พัฒนาโดย งานบริบาลเภสัชกรรมผู้ป่วยใน โรงพยาบาลศรีสะเกษ</p>
+  </footer>
+
+</div>
+
+<script>
+// ---------- Reference population orbits (digitized, axis-aligned) ----------
+const ORBITS = [
+  { label:"50%",   alpha:0.5,   cx:4.76, cy:7.42, sx:2.35, sy:1.96, color:"#c0392b" },
+  { label:"75%",   alpha:0.25,  cx:5.46, cy:7.67, sx:3.51, sy:2.75, color:"#d97706" },
+  { label:"90%",   alpha:0.1,   cx:6.25, cy:8.01, sx:4.70, sy:3.54, color:"#b7950b" },
+  { label:"95%",   alpha:0.05,  cx:7.04, cy:8.22, sx:5.55, sy:4.06, color:"#0e6e5c" },
+  { label:"97.5%", alpha:0.025, cx:7.74, cy:8.53, sx:6.58, sy:4.61, color:"#1d3557" },
+];
+
+const el = id => document.getElementById(id);
+const inputs = ['weight','dose','css','albumin','renal','targetMin','targetMax','vd'].map(id => el(id));
+inputs.forEach(inp => inp.addEventListener('input', recompute));
+inputs.forEach(inp => inp.addEventListener('change', recompute));
+
+function lineEllipseIntersect(m, Ro, cx, cy, sx, sy){
+  // Line: Y = Ro + m*X   Ellipse: (X-cx)^2/sx^2 + (Y-cy)^2/sy^2 = 1
+  const A = 1/(sx*sx) + (m*m)/(sy*sy);
+  const B = -2*cx/(sx*sx) + 2*m*(Ro-cy)/(sy*sy);
+  const C = (cx*cx)/(sx*sx) + (Ro-cy)*(Ro-cy)/(sy*sy) - 1;
+  const disc = B*B - 4*A*C;
+  if (disc < 0) return null;
+  const sq = Math.sqrt(disc);
+  const x1 = (-B + sq) / (2*A);
+  const x2 = (-B - sq) / (2*A);
+  return [x1, x2];
+}
+
+function fmt(v, d=2){ return isFinite(v) ? v.toFixed(d) : "—"; }
+
+function recompute(){
+  const weight = parseFloat(el('weight').value) || 0;
+  const dose = parseFloat(el('dose').value) || 0;
+  const css = parseFloat(el('css').value) || 0;
+  const albumin = parseFloat(el('albumin').value) || 0.1;
+  const renal = el('renal').value;
+  const targetMin = parseFloat(el('targetMin').value) || 0;
+  const targetMax = parseFloat(el('targetMax').value) || 0;
+  const vd = parseFloat(el('vd').value) || 0.65;
+
+  const factor = renal === 'normal' ? 0.2 : 0.1;
+  const normCss = css / (factor*albumin + 0.1);
+  const Ro = weight > 0 ? dose/weight : 0;
+  const m = normCss > 0 ? Ro/normCss : 0;
+
+  // find innermost orbit crossed
+  let Km, Vm, orbitLabel, chordX1=null, chordX2=null;
+  let crossed = null;
+  for (const orb of ORBITS){
+    const roots = lineEllipseIntersect(m, Ro, orb.cx, orb.cy, orb.sx, orb.sy);
+    if (roots){ crossed = orb; chordX1=roots[0]; chordX2=roots[1]; break; }
+  }
+  if (crossed){
+    Km = (chordX1 + chordX2)/2;
+    Vm = Ro + m*Km;
+    orbitLabel = crossed.label + " population orbit";
+  } else {
+    const last = ORBITS[ORBITS.length-1];
+    Km = last.cx; Vm = Ro + m*Km;
+    orbitLabel = "outside all reference orbits (fallback used)";
+  }
+  const VmDay = Vm*weight;
+
+  // dose recommendation
+  const doseRateLow = Km+targetMin>0 ? Vm*targetMin/(Km+targetMin) : 0;
+  const doseRateHigh = Km+targetMax>0 ? Vm*targetMax/(Km+targetMax) : 0;
+  const doseLow = Math.round(doseRateLow*weight/10)*10;
+  const doseHigh = Math.round(doseRateHigh*weight/10)*10;
+  const change = Math.round((doseLow+doseHigh)/2) - dose;
+
+  // drug holiday
+  const aboveRange = normCss > targetMax;
+  let holidayDays = 0, holidayHours = 0;
+  if (aboveRange){
+    const Vmaxc = Vm/vd;
+    holidayDays = ((normCss - targetMax) + Km*Math.log(normCss/targetMax)) / Vmaxc;
+    holidayHours = holidayDays*24;
+  }
+
+  // ---------- write dashboard ----------
+  el('outKm').textContent = fmt(Km) + " mg/L";
+  el('outVm').textContent = fmt(Vm) + " mg/kg/day";
+  el('outVmDay').textContent = fmt(VmDay,1) + " mg/day";
+  el('outOrbit').textContent = orbitLabel;
+
+  el('outDoseRange').textContent = doseLow + " – " + doseHigh + " mg/day";
+  const chEl = el('outChange');
+  chEl.textContent = (change>0?"+":"") + change + " mg/day";
+  chEl.className = 'v' + (Math.abs(change) > dose*0.25 ? ' warn' : '');
+  el('outNormCss').textContent = fmt(normCss) + " mg/L";
+  el('outRo').textContent = fmt(Ro) + " mg/kg/day";
+
+  el('outFactor').textContent = fmt(factor,2);
+  el('outFormula').textContent = renal==='normal' ? "Css / (0.2×Alb + 0.1)" : "Css / (0.1×Alb + 0.1)";
+  el('outMeasNorm').textContent = fmt(css,1) + " → " + fmt(normCss,1) + " mg/L";
+
+  const statusEl = el('holidayStatus');
+  const recEl = el('holidayRec');
+  if (aboveRange){
+    statusEl.textContent = "HOLD RECOMMENDED";
+    statusEl.className = "holiday-status hold";
+    recEl.innerHTML = "Hold phenytoin for approximately <b>" + fmt(holidayDays,1) + " days (" + Math.round(holidayHours) + " hours)</b>, then restart at <b>" + doseLow + " – " + doseHigh + " mg/day</b>. Recheck level after the new dose reaches steady state (~1–2 weeks).";
+  } else {
+    statusEl.textContent = "NO HOLD NEEDED";
+    statusEl.className = "holiday-status ok";
+    recEl.innerHTML = "Current level is within or below the target range. Continue at <b>" + doseLow + " – " + doseHigh + " mg/day</b> if a dose change is otherwise indicated.";
+  }
+
+  drawChart(m, Ro, normCss, Km, Vm, crossed);
+}
+
+// ---------- SVG chart ----------
+const PAD = { l:56, r:20, t:16, b:40 };
+const W = 760, H = 460;
+let X_MIN=-5, X_MAX=18, Y_MIN=0, Y_MAX=16;
+function px(x){ return PAD.l + (x-X_MIN)/(X_MAX-X_MIN) * (W-PAD.l-PAD.r); }
+function py(y){ return H-PAD.b - (y-Y_MIN)/(Y_MAX-Y_MIN) * (H-PAD.t-PAD.b); }
+
+function niceStep(range){
+  // pick a readable grid step (1, 2, 5, 10, 25...) for a given axis range
+  const raw = range/12;
+  const steps = [1,2,5,10,25,50];
+  for (const st of steps) if (raw <= st) return st;
+  return 100;
+}
+
+function drawChart(m, Ro, normCss, Km, Vm, crossedOrbit){
+  const svg = el('chart');
+  let s = '';
+
+  // expand the left edge so the X-axis intercept (-Css,norm) is always visible with margin
+  const xInt = -normCss;
+  X_MIN = Math.min(-5, xInt - Math.max(3, Math.abs(xInt)*0.15));
+  X_MAX = Math.max(18, Km + 4);
+  Y_MAX = Math.max(16, Math.ceil((Math.max(Ro, Vm)+2)/2)*2);
+  Y_MIN = 0;
+
+  const xStep = niceStep(X_MAX-X_MIN);
+  const yStep = niceStep(Y_MAX-Y_MIN);
+
+  // grid
+  for (let x=Math.ceil(X_MIN/xStep)*xStep; x<=X_MAX; x+=xStep){
+    const onZero = Math.round(x)===0;
+    s += `<line x1="${px(x)}" y1="${py(Y_MIN)}" x2="${px(x)}" y2="${py(Y_MAX)}" stroke="${onZero?'#d3dfd8':'#e9efec'}" stroke-width="1"/>`;
+  }
+  for (let y=Y_MIN; y<=Y_MAX; y+=yStep){
+    const onZero = Math.round(y)===0;
+    s += `<line x1="${px(X_MIN)}" y1="${py(y)}" x2="${px(X_MAX)}" y2="${py(y)}" stroke="${onZero?'#d3dfd8':'#e9efec'}" stroke-width="1"/>`;
+  }
+  // axes
+  s += `<line x1="${px(0)}" y1="${py(Y_MIN)}" x2="${px(0)}" y2="${py(Y_MAX)}" stroke="#16241f" stroke-width="1.6"/>`;
+  s += `<line x1="${px(X_MIN)}" y1="${py(0)}" x2="${px(X_MAX)}" y2="${py(0)}" stroke="#16241f" stroke-width="1.6"/>`;
+
+  // tick labels
+  for (let x=Math.ceil(X_MIN/xStep)*xStep; x<=X_MAX; x+=xStep){
+    s += `<text class="tick-label" x="${px(x)}" y="${py(Y_MIN)+14}" text-anchor="middle">${Math.round(x*100)/100}</text>`;
+  }
+  for (let y=0; y<=Y_MAX; y+=yStep){
+    s += `<text class="tick-label" x="${px(X_MIN)-8}" y="${py(y)+3}" text-anchor="end">${Math.round(y*100)/100}</text>`;
+  }
+  s += `<text class="axis-label" x="${(px(X_MIN)+px(X_MAX))/2}" y="${H-8}" text-anchor="middle">Km / −Cp,norm (mg/L)</text>`;
+  s += `<text class="axis-label" transform="translate(14,${(py(Y_MIN)+py(Y_MAX))/2}) rotate(-90)" text-anchor="middle">Vm, Dose Rate (mg/kg/day)</text>`;
+
+  // orbits
+  for (const orb of ORBITS){
+    s += `<ellipse cx="${px(orb.cx)}" cy="${py(orb.cy)}" rx="${Math.abs(px(orb.cx+orb.sx)-px(orb.cx))}" ry="${Math.abs(py(orb.cy+orb.sy)-py(orb.cy))}" fill="none" stroke="${orb.color}" stroke-width="${orb===crossedOrbit?2.6:1.6}" opacity="${orb===crossedOrbit?1:0.85}"/>`;
+  }
+
+  // patient line
+  const x1 = X_MIN, y1 = Ro + m*x1;
+  const x2 = X_MAX, y2 = Ro + m*x2;
+  s += `<line x1="${px(x1)}" y1="${py(y1)}" x2="${px(x2)}" y2="${py(y2)}" stroke="#16241f" stroke-width="2.4"/>`;
+
+  // Y-intercept (dose rate, Ro) at (0, Ro)
+  s += `<circle cx="${px(0)}" cy="${py(Ro)}" r="5.5" fill="#c0392b" stroke="white" stroke-width="1.2"/>`;
+  // X-intercept (-Css,norm) at (-normCss, 0)
+  s += `<circle cx="${px(-normCss)}" cy="${py(0)}" r="5.5" fill="#6b3fa0" stroke="white" stroke-width="1.2"/>`;
+  // population mean (innermost orbit center)
+  const pm = ORBITS[0];
+  s += `<rect x="${px(pm.cx)-4}" y="${py(pm.cy)-4}" width="8" height="8" fill="#93a39c" stroke="white" stroke-width="1"/>`;
+  // result point Km, Vm
+  s += `<path d="M ${px(Km)} ${py(Vm)-7} L ${px(Km)+7} ${py(Vm)} L ${px(Km)} ${py(Vm)+7} L ${px(Km)-7} ${py(Vm)} Z" fill="#0e6e5c" stroke="white" stroke-width="1.4"/>`;
+
+  svg.innerHTML = s;
+
+  // legend
+  const legendEl = el('legend');
+  let lg = '';
+  for (const orb of ORBITS){
+    lg += `<span class="item"><span class="swatch" style="background:${orb.color}"></span>${orb.label} orbit</span>`;
+  }
+  lg += `<span class="item"><span class="swatch" style="background:#16241f"></span>Patient data line</span>`;
+  lg += `<span class="item"><span class="dot" style="background:#0e6e5c;transform:rotate(45deg);"></span>Estimated Km, Vm</span>`;
+  lg += `<span class="item"><span class="dot" style="background:#93a39c"></span>Population mean</span>`;
+  lg += `<span class="item"><span class="dot" style="background:#c0392b"></span>Y-axis intercept (Ro)</span>`;
+  lg += `<span class="item"><span class="dot" style="background:#6b3fa0"></span>X-axis intercept (−Css,norm)</span>`;
+  legendEl.innerHTML = lg;
+}
+
+recompute();
+</script>
+</body>
+</html>
