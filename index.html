@@ -81,6 +81,19 @@
   .dashboard{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
   @media (max-width: 720px){ .dashboard{ grid-template-columns: 1fr; } }
 
+  .pop-card{
+    margin-bottom: 16px; border-color: var(--accent); border-width: 1.5px;
+    background: linear-gradient(180deg, #f2f8f6 0%, var(--panel) 60px);
+  }
+  .pop-card h3{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .pop-tag{
+    font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none;
+    color: var(--accent-dark); background: #e4f3ee; padding: 2px 8px; border-radius: 20px;
+  }
+  .pop-grid{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 4px 20px; }
+  @media (max-width: 720px){ .pop-grid{ grid-template-columns: 1fr; } }
+  .pop-note{ margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--grid); font-size: 12px; line-height: 1.6; color: var(--muted); }
+
   .card{
     background: var(--panel); border: 1px solid var(--card-border); border-radius: 10px;
     padding: 16px 17px;
@@ -95,6 +108,13 @@
   .stat .v{ font-family: var(--mono); font-size: 14.5px; font-weight: 600; color: var(--ink); }
   .stat .v.big{ font-size: 19px; color: var(--accent-dark); }
   .stat .v.warn{ color: var(--red); }
+  .dose-badge{
+    background: #d7f0e6; color: var(--accent-dark); padding: 3px 10px; border-radius: 6px;
+    font-weight: 700;
+  }
+  .hold-badge{
+    background: #fbdada; color: var(--red); padding: 2px 8px; border-radius: 6px; font-weight: 700;
+  }
 
   .holiday-card{ grid-column: 1 / -1; }
   .holiday-status{
@@ -180,6 +200,16 @@
 
     <!-- MAIN -->
     <div>
+      <div class="card pop-card">
+        <h3>Population-Based Starting Dose <span class="pop-tag">Empiric — ยังไม่มีผลระดับยา</span></h3>
+        <div class="pop-grid">
+          <div class="stat"><span class="k">Population Km (mg/L)</span><span class="v" id="popKm">—</span></div>
+          <div class="stat"><span class="k">Population Vm (mg/kg/day)</span><span class="v" id="popVm">—</span></div>
+          <div class="stat"><span class="k">Suggested starting dose</span><span class="v big dose-badge" id="popDoseRange">—</span></div>
+        </div>
+        <p class="pop-note">คำนวณจากค่าเฉลี่ยประชากร (จุดศูนย์กลางของ orbit 50% บนกราฟ) และน้ำหนัก/ช่วง Css เป้าหมายที่กรอกไว้ทางซ้าย ใช้เป็นขนาดยาเริ่มต้นสำหรับผู้ป่วยรายใหม่ที่ยังไม่มีผลระดับยา — เมื่อมีผล Css แล้วให้ดูที่กล่อง "Recommended Dose" ด้านล่างแทน ซึ่งคำนวณเฉพาะบุคคลจากผลจริง</p>
+      </div>
+
       <div class="dashboard">
         <div class="card">
           <h3>Patient Parameters</h3>
@@ -190,7 +220,7 @@
         </div>
         <div class="card">
           <h3>Recommended Dose</h3>
-          <div class="stat"><span class="k">Dose range</span><span class="v big" id="outDoseRange">—</span></div>
+          <div class="stat"><span class="k">Dose range</span><span class="v big dose-badge" id="outDoseRange">—</span></div>
           <div class="stat"><span class="k">Change from current</span><span class="v" id="outChange">—</span></div>
           <div class="stat"><span class="k">Normalized Css (mg/L)</span><span class="v" id="outNormCss">—</span></div>
           <div class="stat"><span class="k">Dose rate, Ro (mg/kg/day)</span><span class="v" id="outRo">—</span></div>
@@ -291,6 +321,17 @@ function recompute(){
   }
   const VmDay = Vm*weight;
 
+  // ---------- population-based empiric starting dose (no patient level needed) ----------
+  const popKm = ORBITS[0].cx;   // center of innermost (50%) orbit = population mean
+  const popVm = ORBITS[0].cy;
+  const popRateLow = popKm+targetMin>0 ? popVm*targetMin/(popKm+targetMin) : 0;
+  const popRateHigh = popKm+targetMax>0 ? popVm*targetMax/(popKm+targetMax) : 0;
+  const popDoseLow = Math.round(popRateLow*weight/10)*10;
+  const popDoseHigh = Math.round(popRateHigh*weight/10)*10;
+  el('popKm').textContent = fmt(popKm) + " mg/L";
+  el('popVm').textContent = fmt(popVm) + " mg/kg/day";
+  el('popDoseRange').textContent = popDoseLow + " – " + popDoseHigh + " mg/day";
+
   // dose recommendation
   const doseRateLow = Km+targetMin>0 ? Vm*targetMin/(Km+targetMin) : 0;
   const doseRateHigh = Km+targetMax>0 ? Vm*targetMax/(Km+targetMax) : 0;
@@ -329,11 +370,11 @@ function recompute(){
   if (aboveRange){
     statusEl.textContent = "HOLD RECOMMENDED";
     statusEl.className = "holiday-status hold";
-    recEl.innerHTML = "Hold phenytoin for approximately <b>" + fmt(holidayDays,1) + " days (" + Math.round(holidayHours) + " hours)</b>, then restart at <b>" + doseLow + " – " + doseHigh + " mg/day</b>. Recheck level after the new dose reaches steady state (~1–2 weeks).";
+    recEl.innerHTML = "Hold phenytoin for approximately <span class=\"hold-badge\">" + fmt(holidayDays,1) + " days (" + Math.round(holidayHours) + " hours)</span>, then restart at <span class=\"dose-badge\">" + doseLow + " – " + doseHigh + " mg/day</span>. Recheck level after the new dose reaches steady state (~1–2 weeks).";
   } else {
     statusEl.textContent = "NO HOLD NEEDED";
     statusEl.className = "holiday-status ok";
-    recEl.innerHTML = "Current level is within or below the target range. Continue at <b>" + doseLow + " – " + doseHigh + " mg/day</b> if a dose change is otherwise indicated.";
+    recEl.innerHTML = "Current level is within or below the target range. Continue at <span class=\"dose-badge\">" + doseLow + " – " + doseHigh + " mg/day</span> if a dose change is otherwise indicated.";
   }
 
   drawChart(m, Ro, normCss, Km, Vm, crossed);
